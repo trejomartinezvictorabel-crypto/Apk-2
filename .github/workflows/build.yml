@@ -250,6 +250,8 @@ jobs:
               'scripts/validar_proyecto.py', 'scripts/validar_licencias.py',
               'android/app/ci-keystore.p12', 'android/app/src/main/AndroidManifest.xml', 'pubspec.yaml',
           ]
+          if os.path.exists('lib/smart_route.dart'):
+              obligatorios.append('lib/smart_route.dart')
           falta = [r for r in obligatorios if not os.path.exists(r)]
           for r in obligatorios:
               print(('OK     ' if r not in falta else 'FALTA  ') + r)
