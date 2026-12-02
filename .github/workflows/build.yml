@@ -433,13 +433,9 @@ jobs:
               if "import 'dart:ui' as ui;" not in code:
                   code = "import 'dart:ui' as ui;\n" + code
 
-              # Asegura que final path = ...Path() termine en punto y coma y use ui.Path() si no es cascada válida
-              code = re.sub(
-                  r'(\bfinal\s+path\s*=\s*(?:ui\.)?Path\([^\)]*\))\s*(?!;)',
-                  r'\1;',
-                  code
-              )
-              code = code.replace('final path = Path();', 'final path = ui.Path();')
+              code = code.replace('final path = Path();', 'final path = ui.Path()')
+              code = code.replace('final path = ui.Path();..', 'final path = ui.Path()..')
+              code = re.sub(r'(final\s+path\s*=\s*ui\.Path\(\))\s*;\s*(\.\.)', r'\1\2', code)
 
               open(p, 'w', encoding='utf-8').write(code)
               print('Parche 5e aplicado en lib/camara_guia.dart')
