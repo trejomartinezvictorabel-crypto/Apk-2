@@ -2,8 +2,8 @@ name: Build Android APK
 
 on:
   push:
-    branches: [ main, master ]
-  workflow_dispatch:
+    branches: [ main, master ]   # se dispara solo al subir archivos (archivos.zip, workflow, scripts...)
+  workflow_dispatch:             # y también a mano desde Actions -> Run workflow
 
 jobs:
   build:
@@ -25,8 +25,10 @@ jobs:
           python3 - <<'PY'
           import os, urllib.request
 
+          # Asegurar que exista la carpeta assets/models
           os.makedirs('assets/models', exist_ok=True)
 
+          # Descargar el modelo de Vosk en español
           model_zip = 'assets/models/vosk-model-small-es-0.42.zip'
           if not os.path.exists(model_zip) or os.path.getsize(model_zip) < 1000000:
               print('Descargando el modelo de Vosk (español)...')
@@ -56,6 +58,7 @@ jobs:
             file_picker: ^8.1.2
             permission_handler: ^10.2.0
             wakelock_plus: ^1.2.8
+            camera: ^0.11.0+2
             flutter_compass: ^0.8.1
             webview_flutter: ^4.10.0
             url_launcher: ^6.3.0
@@ -82,12 +85,13 @@ jobs:
       - name: 2. Generar plataforma Android base
         run: flutter create . --org com.albanil.app --project-name navegacion_offline_mx --platforms=android
 
-      - name: 3. Parchear Gradle, Kotlin, AGP, SDK y Permisos con Python
+      - name: 3. Parchear Gradle, Kotlin, AGP, SDK y Permisos (incluye cámara) con Python
         shell: bash
         run: |
           python3 - <<'PY'
           import os, re
 
+          # 1. Actualizar Gradle Wrapper a 8.10.2
           wrapper_path = 'android/gradle/wrapper/gradle-wrapper.properties'
           if os.path.exists(wrapper_path):
               with open(wrapper_path, 'r', encoding='utf-8') as f:
@@ -96,6 +100,7 @@ jobs:
               with open(wrapper_path, 'w', encoding='utf-8') as f:
                   f.write(new_wrapper)
 
+          # 2. Actualizar Kotlin a 2.1.0, AGP a 8.3.2 y espejo de Maven en dependencyResolutionManagement
           settings_path = 'android/settings.gradle'
           if os.path.exists(settings_path):
               txt = open(settings_path, encoding='utf-8').read()
@@ -119,6 +124,7 @@ jobs:
                   )
               open(settings_path, 'w', encoding='utf-8').write(txt)
 
+          # 3. Forzar SDK 36 y MinSDK 24 en android/app/build.gradle
           gradle_path = 'android/app/build.gradle'
           if os.path.exists(gradle_path):
               with open(gradle_path, 'r', encoding='utf-8') as f:
@@ -144,6 +150,7 @@ jobs:
               with open(gradle_path, 'w', encoding='utf-8') as f:
                   f.writelines(new_lines)
 
+          # 4. Agregar permisos y definición de cámara en AndroidManifest.xml
           manifest_path = 'android/app/src/main/AndroidManifest.xml'
           if os.path.exists(manifest_path):
               with open(manifest_path, 'r', encoding='utf-8') as f:
@@ -156,16 +163,20 @@ jobs:
                   <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
                   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION"/>
                   <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+                  <uses-permission android:name="android.permission.CAMERA"/>
                   <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
                   <uses-permission android:name="android.permission.WAKE_LOCK"/>
                   <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE"/>
                   <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32"/>
+                  <uses-feature android:name="android.hardware.camera" android:required="false"/>
+                  <uses-feature android:name="android.hardware.camera.autofocus" android:required="false"/>
                   <queries>
                       <intent><action android:name="android.intent.action.TTS_SERVICE"/></intent>
                       <intent><action android:name="android.speech.RecognitionService"/></intent>
+                      <intent><action android:name="android.media.action.IMAGE_CAPTURE"/></intent>
                   </queries>
               '''
-              if '<application' in manifest and 'ACCESS_FINE_LOCATION' not in manifest:
+              if '<application' in manifest and 'android.permission.CAMERA' not in manifest:
                   manifest = manifest.replace('<application', permisos + '\n    <application')
                   with open(manifest_path, 'w', encoding='utf-8') as f:
                       f.write(manifest)
@@ -184,7 +195,7 @@ jobs:
                       sys.exit('ERROR: no encuentro archivos.zip en la raíz del repositorio. Súbelo junto a lib/main.dart.')
                   continue
               with zipfile.ZipFile(zip_name) as z:
-                  for n in z.namelist():
+                  for n in z.namelist():  # evita rutas que se salgan de la carpeta del proyecto
                       destino = os.path.abspath(os.path.join(raiz, n))
                       if not destino.startswith(raiz + os.sep):
                           sys.exit('ERROR: ruta insegura dentro del zip: ' + n)
@@ -246,12 +257,11 @@ jobs:
           import os, sys
           obligatorios = [
               'lib/main.dart', 'lib/traducciones.dart', 'lib/auditoria.dart', 'lib/mantenimiento.dart',
-              'lib/compartir.dart', 'lib/script_autoreparar.dart', 'scripts/autoreparar_app.py',
+              'lib/compartir.dart', 'lib/smart_route.dart', 'lib/camara_guia.dart', 'lib/vision_camara.dart',
+              'lib/script_autoreparar.dart', 'scripts/autoreparar_app.py',
               'scripts/validar_proyecto.py', 'scripts/validar_licencias.py',
               'android/app/ci-keystore.p12', 'android/app/src/main/AndroidManifest.xml', 'pubspec.yaml',
           ]
-          if os.path.exists('lib/smart_route.dart'):
-              obligatorios.append('lib/smart_route.dart')
           falta = [r for r in obligatorios if not os.path.exists(r)]
           for r in obligatorios:
               print(('OK     ' if r not in falta else 'FALTA  ') + r)
@@ -402,6 +412,7 @@ jobs:
                   'file_picker': '^8.1.2',
                   'permission_handler': '^10.2.0',
                   'wakelock_plus': '^1.2.8',
+                  'camera': '^0.11.0+2',
                   'flutter_compass': '^0.8.1',
                   'webview_flutter': '^4.10.0',
                   'url_launcher': '^6.3.0',
