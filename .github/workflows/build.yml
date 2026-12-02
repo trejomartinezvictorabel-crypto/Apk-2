@@ -433,35 +433,20 @@ jobs:
               if "import 'dart:ui' as ui;" not in code:
                   code = "import 'dart:ui' as ui;\n" + code
 
-              # Reemplaza el bloque exacto de flecha/trazo sobre path con ui.Path()
-              patron_flecha = re.compile(
-                  r'(?P<indent>[ \t]*)(?:\.\.moveTo\(\s*(?P<m>[^)]+)\s*\)\s*\n\s*\.\.lineTo\(\s*(?P<l1>[^)]+)\s*\)\s*\n\s*\.\.lineTo\(\s*(?P<l2>[^)]+)\s*\)\s*;)\s*\n(?P<draw>[ \t]*canvas\.drawPath\(\s*path\s*,\s*(?P<paint>[^)]+)\s*\)\s*;)',
-                  re.MULTILINE
+              # Cambia `final path = Path()` por `final path = ui.Path()` manteniendo la cascada si viene pegada en la siguiente línea
+              code = re.sub(
+                  r'(\bfinal\s+path\s*=\s*)Path\(\)\s*;?(?=\s*\n\s*\.\.)',
+                  r'\1ui.Path()',
+                  code
               )
-              def _reemplazar_flecha(m):
-                  ind = m.group('indent')
-                  m_arg = m.group('m').strip()
-                  l1_arg = m.group('l1').strip()
-                  l2_arg = m.group('l2').strip()
-                  paint_arg = m.group('paint').strip()
-                  return (
-                      f"{ind}final _uiPath = ui.Path()\n"
-                      f"{ind}  ..moveTo({m_arg})\n"
-                      f"{ind}  ..lineTo({l1_arg})\n"
-                      f"{ind}  ..lineTo({l2_arg});\n"
-                      f"{ind}canvas.drawPath(_uiPath, {paint_arg});"
-                  )
-
-              code_nuevo = patron_flecha.sub(_reemplazar_flecha, code)
-
-              # Si había una línea tipo `path` suelta justo encima de `..moveTo(...)`, la limpia si quedó huérfana
-              code_nuevo = re.sub(
-                  r'\n[ \t]*path\s*\n([ \t]*final _uiPath = ui\.Path\(\))',
-                  r'\n\1',
-                  code_nuevo
+              code = re.sub(
+                  r'(\bfinal\s+path\s*=\s*)Path\(\)\s*(?!;)',
+                  r'\1ui.Path();',
+                  code
               )
+              code = code.replace('final path = Path();', 'final path = ui.Path();')
 
-              open(p, 'w', encoding='utf-8').write(code_nuevo)
+              open(p, 'w', encoding='utf-8').write(code)
               print('Parche 5e aplicado en lib/camara_guia.dart')
           PY
 
