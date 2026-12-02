@@ -421,6 +421,47 @@ jobs:
               print('Versiones compatibles con Dart 3.6.0 restauradas en pubspec.yaml')
           PY
 
+      - name: 5e. Corregir Path<LatLng> vs ui.Path en lib/camara_guia.dart con Python
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import os, re
+
+          p = 'lib/camara_guia.dart'
+          if os.path.exists(p):
+              code = open(p, encoding='utf-8').read()
+              if "import 'dart:ui' as ui;" not in code:
+                  code = "import 'dart:ui' as ui;\n" + code
+
+              # Cubre bloques en cascada con ..moveTo(...) y uno o más ..lineTo(...) antes de ;
+              patron = re.compile(
+                  r'(\b\w+\b)\s*\n\s*\.\.moveTo\(\s*([^)]+)\s*\)((?:\s*\n\s*\.\.lineTo\(\s*[^)]+\s*\))+)\s*;',
+                  re.MULTILINE
+              )
+              def _reemplazar_trazo(m):
+                  var_name, m_args, lines_block = m.groups()
+                  ui_var = f'_{var_name}Ui'
+                  line_calls = re.findall(r'\.\.lineTo\(\s*([^)]+)\s*\)', lines_block)
+                  cuerpo = f"  ..moveTo({m_args})"
+                  for l_args in line_calls:
+                      cuerpo += f"\n  ..lineTo({l_args})"
+                  return (
+                      f"final {ui_var} = ui.Path()\n"
+                      f"{cuerpo};\n"
+                      f"canvas.drawPath({ui_var}, p);"
+                  )
+
+              code_nuevo = patron.sub(_reemplazar_trazo, code)
+              code_nuevo = re.sub(
+                  r'(canvas\.drawPath\(_\w+Ui,\s*p\);\s*\n)\s*canvas\.drawPath\(\w+,\s*p\);\s*',
+                  r'\1',
+                  code_nuevo
+              )
+
+              open(p, 'w', encoding='utf-8').write(code_nuevo)
+              print('Parche aplicado en lib/camara_guia.dart')
+          PY
+
       - run: flutter pub get
 
       - name: 6. Validar licencias de las dependencias (que ninguna obligue a abrir tu código)
