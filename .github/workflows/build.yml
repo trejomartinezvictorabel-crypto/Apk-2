@@ -57,6 +57,7 @@ jobs:
             permission_handler: ^10.2.0
             wakelock_plus: ^1.2.8
             camera: ^0.11.0+2
+            sensors_plus: ^6.1.1
             flutter_compass: ^0.8.1
             webview_flutter: ^4.10.0
             url_launcher: ^6.3.0
@@ -251,21 +252,16 @@ jobs:
           import os, sys
           obligatorios = [
               'lib/main.dart', 'lib/traducciones.dart', 'lib/auditoria.dart', 'lib/mantenimiento.dart',
-              'lib/compartir.dart', 'lib/script_autoreparar.dart', 'scripts/autoreparar_app.py',
-              'scripts/validar_proyecto.py', 'scripts/validar_licencias.py',
+              'lib/compartir.dart', 'lib/smart_route.dart', 'lib/camara_guia.dart', 'lib/vision_camara.dart',
+              'lib/inercial.dart', 'lib/vision_esquina.dart', 'lib/script_autoreparar.dart',
+              'scripts/autoreparar_app.py', 'scripts/validar_proyecto.py', 'scripts/validar_licencias.py',
               'android/app/ci-keystore.p12', 'android/app/src/main/AndroidManifest.xml', 'pubspec.yaml',
           ]
-          opcionales_camara = ['lib/smart_route.dart', 'lib/camara_guia.dart', 'lib/vision_camara.dart']
           falta = [r for r in obligatorios if not os.path.exists(r)]
           for r in obligatorios:
               print(('OK     ' if r not in falta else 'FALTA  ') + r)
-          for r in opcionales_camara:
-              if os.path.exists(r):
-                  print('OK     ' + r)
-              else:
-                  print('AVISO  ' + r + ' (no presente aún; súbelo en archivos.zip cuando lo tengas)')
           if falta:
-              sys.exit('ERROR: faltan archivos obligatorios del proyecto: ' + ', '.join(falta))
+              sys.exit('ERROR: faltan archivos del proyecto (suben dentro de archivos.zip): ' + ', '.join(falta))
           PY
 
       - name: 4. Parchear namespace y manifiesto de vosk_flutter
@@ -412,6 +408,7 @@ jobs:
                   'permission_handler': '^10.2.0',
                   'wakelock_plus': '^1.2.8',
                   'camera': '^0.11.0+2',
+                  'sensors_plus': '^6.1.1',
                   'flutter_compass': '^0.8.1',
                   'webview_flutter': '^4.10.0',
                   'url_launcher': '^6.3.0',
@@ -422,44 +419,6 @@ jobs:
                   pub = re.sub(rf'(?m)^(\s*{re.escape(pkg)}:\s*).*$', rf'\g<1>{ver}', pub)
               open(pubspec_path, 'w', encoding='utf-8').write(pub)
               print('Versiones compatibles con Dart 3.6.0 restauradas en pubspec.yaml')
-          PY
-
-      - name: 5e. Corregir Path<LatLng> vs ui.Path en lib/camara_guia.dart con Python
-        shell: bash
-        run: |
-          python3 - <<'PY'
-          import os, re
-
-          p = 'lib/camara_guia.dart'
-          if os.path.exists(p):
-              code = open(p, encoding='utf-8').read()
-              if "import 'dart:ui' as ui;" not in code:
-                  code = "import 'dart:ui' as ui;\n" + code
-
-              patron = re.compile(
-                  r'(\w+)\s*\n\s*\.\.moveTo\(\s*([^)]+)\s*\)\s*\n\s*\.\.lineTo\(\s*([^)]+)\s*\)\s*\n\s*\.\.lineTo\(\s*([^)]+)\s*\)\s*;',
-                  re.MULTILINE
-              )
-              def _reemplazar_trazo(m):
-                  var_name, m_args, l1_args, l2_args = m.groups()
-                  ui_var = f'_{var_name}Ui'
-                  return (
-                      f"final {ui_var} = ui.Path()\n"
-                      f"  ..moveTo({m_args})\n"
-                      f"  ..lineTo({l1_args})\n"
-                      f"  ..lineTo({l2_args});\n"
-                      f"canvas.drawPath({ui_var}, p);"
-                  )
-
-              code_nuevo = patron.sub(_reemplazar_trazo, code)
-              code_nuevo = re.sub(
-                  r'(canvas\.drawPath\(_\w+Ui,\s*p\);\s*\n)\s*canvas\.drawPath\(\w+,\s*p\);\s*',
-                  r'\1',
-                  code_nuevo
-              )
-
-              open(p, 'w', encoding='utf-8').write(code_nuevo)
-              print('Parche aplicado en lib/camara_guia.dart')
           PY
 
       - run: flutter pub get
