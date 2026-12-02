@@ -433,61 +433,15 @@ jobs:
               if "import 'dart:ui' as ui;" not in code:
                   code = "import 'dart:ui' as ui;\n" + code
 
-              # Reemplaza cualquier secuencia de ..moveTo(...) y ..lineTo(...) seguida opcionalmente de canvas.drawPath(path, p);
-              patron_secuencia = re.compile(
-                  r'(\.\.moveTo\(\s*[^)]+\s*\)\s*(?:\.\.lineTo\(\s*[^)]+\s*\)\s*)+\s*;)\s*(?:\n\s*canvas\.drawPath\(\s*path\s*,\s*([^)]+)\s*\)\s*;)?',
-                  re.MULTILINE
+              # Asegura que final path = ...Path() termine en punto y coma y use ui.Path() si no es cascada válida
+              code = re.sub(
+                  r'(\bfinal\s+path\s*=\s*(?:ui\.)?Path\([^\)]*\))\s*(?!;)',
+                  r'\1;',
+                  code
               )
-              def _reemplazar_secuencia(m):
-                  seq, paint_arg = m.groups()
-                  paint_expr = paint_arg.strip() if paint_arg else 'p'
-                  return (
-                      f"(ui.Path()\n"
-                      f"  {seq.strip()})\n"
-                      f"  ..toString();\n"
-                      f"final _camGuiaUiPath = ui.Path()\n"
-                      f"  {seq.strip()}\n"
-                      f"canvas.drawPath(_camGuiaUiPath, {paint_expr});"
-                  )
+              code = code.replace('final path = Path();', 'final path = ui.Path();')
 
-              # Si hay un bloque de líneas con ..moveTo y ..lineTo seguido de canvas.drawPath(path, p);
-              patron_lineas = re.compile(
-                  r'(?:[^\n]*\.\.moveTo\((?P<m>[^)]+)\)\s*;?\s*\n)(?P<lines>(?:[^\n]*\.\.lineTo\([^)]+\)\s*;?\s*\n)+)(?P<draw>\s*canvas\.drawPath\(\s*path\s*,\s*(?P<paint>[^)]+)\s*\)\s*;)?',
-                  re.MULTILINE
-              )
-              def _reemplazar_lineas(m):
-                  m_arg = m.group('m').strip()
-                  lines_raw = m.group('lines')
-                  paint_expr = (m.group('paint') or 'p').strip()
-                  line_args = re.findall(r'\.\.lineTo\(([^)]+)\)', lines_raw)
-                  if not line_args:
-                      return m.group(0)
-                  cuerpo = f"  ..moveTo({m_arg})"
-                  for la in line_args:
-                      cuerpo += f"\n  ..lineTo({la.strip()})"
-                  return (
-                      f"final _camGuiaUiPath = ui.Path()\n"
-                      f"{cuerpo};\n"
-                      f"canvas.drawPath(_camGuiaUiPath, {paint_expr});\n"
-                  )
-
-              code_nuevo = patron_lineas.sub(_reemplazar_lineas, code)
-
-              # Si aún quedara algún `..moveTo(` o `..lineTo(` suelto en una línea (como en el error 368-370), lo convierte a ui.Path()
-              if code_nuevo == code:
-                  code_nuevo = re.sub(
-                      r'^(\s*)\.\.(moveTo|lineTo)\(([^)]+)\)(.*)$',
-                      lambda mm: f"{mm.group(1)}..{mm.group(2)}({mm.group(3)}){mm.group(4)}",
-                      code_nuevo,
-                      flags=re.MULTILINE
-                  )
-                  code_nuevo = re.sub(
-                      r'(\s*)final\s+path\s*=\s*Path<LatLng>\([^;]*\);',
-                      r'\1final path = ui.Path();',
-                      code_nuevo
-                  )
-
-              open(p, 'w', encoding='utf-8').write(code_nuevo)
+              open(p, 'w', encoding='utf-8').write(code)
               print('Parche 5e aplicado en lib/camara_guia.dart')
           PY
 
