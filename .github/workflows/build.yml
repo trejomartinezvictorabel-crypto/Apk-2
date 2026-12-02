@@ -433,33 +433,35 @@ jobs:
               if "import 'dart:ui' as ui;" not in code:
                   code = "import 'dart:ui' as ui;\n" + code
 
-              # Cubre bloques en cascada con ..moveTo(...) y uno o más ..lineTo(...) antes de ;
-              patron = re.compile(
-                  r'(\b\w+\b)\s*\n\s*\.\.moveTo\(\s*([^)]+)\s*\)((?:\s*\n\s*\.\.lineTo\(\s*[^)]+\s*\))+)\s*;',
+              # Reemplaza cualquier llamada en cascada sobre path con ..moveTo(...) y ..lineTo(...) + canvas.drawPath(path, p)
+              patron_bloque = re.compile(
+                  r'(\bpath\b)\s*\.\.moveTo\(\s*([^)]+)\s*\)((?:\s*\.\.lineTo\(\s*[^)]+\s*\))+)\s*;\s*(?:\n\s*canvas\.drawPath\(\s*path\s*,\s*([^)]+)\s*\)\s*;)?',
                   re.MULTILINE
               )
-              def _reemplazar_trazo(m):
-                  var_name, m_args, lines_block = m.groups()
-                  ui_var = f'_{var_name}Ui'
+              def _reemplazar_bloque(m):
+                  _, m_args, lines_block, paint_arg = m.groups()
+                  paint_expr = paint_arg.strip() if paint_arg else 'p'
                   line_calls = re.findall(r'\.\.lineTo\(\s*([^)]+)\s*\)', lines_block)
                   cuerpo = f"  ..moveTo({m_args})"
                   for l_args in line_calls:
                       cuerpo += f"\n  ..lineTo({l_args})"
                   return (
-                      f"final {ui_var} = ui.Path()\n"
+                      f"final _camGuiaPath = ui.Path()\n"
                       f"{cuerpo};\n"
-                      f"canvas.drawPath({ui_var}, p);"
+                      f"canvas.drawPath(_camGuiaPath, {paint_expr});"
                   )
 
-              code_nuevo = patron.sub(_reemplazar_trazo, code)
+              code_nuevo = patron_bloque.sub(_reemplazar_bloque, code)
+
+              # Si quedó algún canvas.drawPath(path, ...) suelto donde path no es ui.Path, lo limpia si ya se dibujó _camGuiaPath justo antes
               code_nuevo = re.sub(
-                  r'(canvas\.drawPath\(_\w+Ui,\s*p\);\s*\n)\s*canvas\.drawPath\(\w+,\s*p\);\s*',
+                  r'(canvas\.drawPath\(_camGuiaPath,\s*[^)]+\);\s*\n)\s*canvas\.drawPath\(\s*path\s*,\s*[^)]+\s*\);\s*',
                   r'\1',
                   code_nuevo
               )
 
               open(p, 'w', encoding='utf-8').write(code_nuevo)
-              print('Parche aplicado en lib/camara_guia.dart')
+              print('Parche 5e aplicado en lib/camara_guia.dart')
           PY
 
       - run: flutter pub get
