@@ -253,7 +253,7 @@ jobs:
           obligatorios = [
               'lib/main.dart', 'lib/traducciones.dart', 'lib/auditoria.dart', 'lib/mantenimiento.dart',
               'lib/compartir.dart', 'lib/smart_route.dart', 'lib/camara_guia.dart', 'lib/vision_camara.dart',
-              'lib/inercial.dart', 'lib/vision_esquina.dart', 'lib/bloqueo_calles.dart', 'lib/via_superficie.dart', 'lib/transporte_paradas.dart', 'lib/reenganche.dart', 'lib/regulador.dart', 'lib/carriles.dart', 'lib/memoria_lugares.dart', 'lib/radar_poi.dart', 'lib/modo_visual.dart', 'lib/bitacora.dart', 'lib/preparacion.dart',
+              'lib/inercial.dart', 'lib/vision_esquina.dart', 'lib/bloqueo_calles.dart', 'lib/via_superficie.dart', 'lib/transporte_paradas.dart', 'lib/reenganche.dart', 'lib/regulador.dart', 'lib/carriles.dart', 'lib/memoria_lugares.dart', 'lib/radar_poi.dart', 'lib/modo_visual.dart', 'lib/bitacora.dart', 'lib/preparacion.dart', 'lib/diag_modulos.dart',
               'lib/script_autoreparar.dart',
               'scripts/autoreparar_app.py', 'scripts/validar_proyecto.py', 'scripts/validar_licencias.py',
               'android/app/ci-keystore.p12', 'android/app/src/main/AndroidManifest.xml', 'pubspec.yaml',
